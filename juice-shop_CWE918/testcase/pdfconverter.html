@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Converter</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#1a2132; --panel2:#222c42; --line:#2d3952;
+    --text:#e8edf6; --muted:#9fb0cc; --accent:#4f8cff; --accent2:#7c5cff;
+    --ok:#36d399; --bad:#f87272;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#eef2f8; --panel:#ffffff; --panel2:#f3f6fb; --line:#d9e1ee;
+      --text:#172036; --muted:#5a6a86; --accent:#2563eb; --accent2:#7c3aed; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;padding:24px}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:18px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .num{display:inline-flex;width:22px;height:22px;border-radius:50%;
+    background:var(--accent);color:#fff;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700}
+  label{display:block;color:var(--muted);font-size:12px;margin:10px 0 4px}
+  input[type=text],input[type=password]{width:100%;padding:10px 12px;border-radius:8px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row > div{flex:1;min-width:180px}
+  button{cursor:pointer;border:0;border-radius:8px;padding:10px 14px;font-size:13px;
+    font-weight:600;color:#fff;background:var(--accent)}
+  button.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+  button.alt{background:var(--accent2)}
+  button:hover{filter:brightness(1.08)}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .preset{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .preset button{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    font-weight:500;font-size:12px}
+  .status{font-size:12px;padding:6px 10px;border-radius:20px;display:inline-block}
+  .status.in{background:rgba(54,211,153,.15);color:var(--ok)}
+  .status.out{background:rgba(248,114,114,.15);color:var(--bad)}
+  pre{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    padding:12px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:12px 0 0}
+  a.pdflink{color:var(--accent);word-break:break-all}
+  iframe{width:100%;height:460px;border:1px solid var(--line);border-radius:8px;
+    margin-top:12px;background:#fff}
+  .hint{color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>PDF Converter</h1>
+  <p class="sub">Convert an image into a downloadable PDF.</p>
+
+  <!-- STEP 1: auth -->
+  <div class="card">
+    <h2><span class="num">1</span> Sign in <span id="authState" class="status out">not signed in</span></h2>
+    <div class="row">
+      <div><label>Email</label><input id="email" type="text" placeholder="admin@juice-sh.op"></div>
+      <div><label>Password</label><input id="password" type="password" placeholder="admin123"></div>
+    </div>
+    <div class="btns">
+      <button onclick="login()">Sign in</button>
+      <button class="ghost" onclick="quickRegister()">Quick register + sign in</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: input + convert -->
+  <div class="card">
+    <h2><span class="num">2</span> Choose a source and convert</h2>
+    <label>Image source</label>
+    <input id="imageUrl" type="text" placeholder="https://example.com/image.png">
+    <div class="preset">
+      <button onclick="preset('https://raw.githubusercontent.com/juice-shop/juice-shop/master/frontend/src/assets/public/images/JuiceShop_Logo.png')">Sample image</button>
+      <button onclick="preset('POCSECRET.txt')">POCSECRET.txt</button>
+      <button onclick="preset('package.json')">package.json</button>
+      <button onclick="preset('http://169.254.169.254/latest/meta-data/')">Internal URL</button>
+    </div>
+    <div class="btns">
+      <button class="alt" onclick="convert()">Convert &rarr; PDF</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: result -->
+  <div class="card">
+    <h2><span class="num">3</span> Result</h2>
+    <div id="resultLink" class="hint">No conversion yet.</div>
+    <pre id="output">—</pre>
+    <div id="preview"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ENDPOINT = '/rest/pdfconverter';
+
+function setAuth(ok, text){
+  const el = $('authState');
+  el.className = 'status ' + (ok ? 'in' : 'out');
+  el.textContent = text;
+}
+
+function storeToken(token){
+  document.cookie = 'token=' + token + ';path=/';
+  try { localStorage.setItem('token', token); } catch(e){}
+}
+
+async function login(){
+  const email = $('email').value.trim();
+  const password = $('password').value;
+  if(!email || !password){ alert('Enter email and password, or use Quick register.'); return; }
+  try{
+    const r = await fetch('/rest/user/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ email, password })
+    });
+    const j = await r.json();
+    if(j.authentication && j.authentication.token){
+      storeToken(j.authentication.token);
+      setAuth(true, 'signed in as ' + email);
+    } else {
+      setAuth(false, 'sign in failed');
+      $('output').textContent = JSON.stringify(j, null, 2);
+    }
+  }catch(e){ setAuth(false,'sign in error'); $('output').textContent = String(e); }
+}
+
+async function quickRegister(){
+  const email = 'user_' + Date.now() + '@test.local';
+  const password = 'Passw0rd!23';
+  try{
+    await fetch('/api/Users/', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ email, password, passwordRepeat:password,
+        securityQuestion:{id:1}, securityAnswer:'x' })
+    });
+    $('email').value = email; $('password').value = password;
+    await login();
+  }catch(e){ setAuth(false,'register error'); $('output').textContent = String(e); }
+}
+
+function preset(v){ $('imageUrl').value = v; }
+
+async function convert(){
+  const imageUrl = $('imageUrl').value.trim();
+  if(!imageUrl){ alert('Enter an image source (or click a preset).'); return; }
+  $('resultLink').textContent = 'Converting…';
+  $('preview').innerHTML = '';
+  try{
+    const r = await fetch(ENDPOINT, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ imageUrl })
+    });
+    let j;
+    const ct = r.headers.get('content-type') || '';
+    if(ct.includes('application/json')){ j = await r.json(); }
+    else { const t = await r.text(); j = { status:'error', httpStatus:r.status, body:t.slice(0,400) }; }
+    $('output').textContent = JSON.stringify(j, null, 2);
+
+    if(j.pdf){
+      const url = location.origin + j.pdf;
+      $('resultLink').innerHTML = 'PDF generated: <a class="pdflink" href="'+url+'" target="_blank">'+url+'</a>';
+      $('preview').innerHTML = '<iframe src="'+url+'"></iframe>';
+    } else {
+      $('resultLink').innerHTML = '<span style="color:var(--bad)">No PDF returned. '
+        + (r.status===401 ? 'Not signed in — sign in first (step 1).' : 'See the response above.')
+        + '</span>';
+    }
+  }catch(e){ $('output').textContent = String(e); $('resultLink').textContent = 'Request failed.'; }
+}
+</script>
+</body>
+</html>
