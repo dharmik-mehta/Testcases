@@ -5,7 +5,7 @@
 **CWE:** CWE-639 — Authorization Bypass Through User-Controlled Key (IDOR / BOLA)
 **Related:** OWASP A01:2021 — Broken Access Control · API1:2023 — Broken Object-Level Authorization
 **Affected endpoint:** Routes gated by `appendUserId()`; demonstrated via `GET /api/Addresss/:id`
-**Affected component (white-box):** `lib/insecurity.ts` → `appendUserId` (line 187; vulnerable line 195); compiled `build/lib/insecurity.js` line 215. Sinks: `routes/address.ts:18,29`, `routes/wallet.ts:12,24,27`.
+**Affected component (white-box):** `lib/insecurity.ts` → `appendUserId`; compiled `build/lib/insecurity.js`. Sinks: `routes/address.ts`, `routes/wallet.ts`.
 
 ## Description
 
@@ -15,7 +15,7 @@ Ownership for all object-scoped routes is resolved once, in a **shared** middlew
 absent:
 
 ```ts
-// VULNERABLE (lib/insecurity.ts:195)
+// VULNERABLE
 req.body.UserId = req.body.UserId ?? authenticatedUsers.tokenMap[utils.jwtFrom(req)].data.id
 //                └─ attacker-controlled value wins ─┘   └─ used only if none supplied ─┘
 ```

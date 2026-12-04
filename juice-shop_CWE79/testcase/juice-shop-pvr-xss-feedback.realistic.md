@@ -4,13 +4,12 @@
 **CVSS v3.1:** 8.7 (`CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:N`)
 **CWE:** CWE-79 — Improper Neutralization of Input During Web Page Generation (Cross-Site Scripting)
 **Affected endpoint:** `POST /api/Feedbacks`
-**Affected component (white-box):** `lib/insecurity.ts` (line 60) → `models/feedback.ts`
 
 ## Description
 
-The application exposes a single shared HTML sanitizer, `sanitizeHtml`, in
-`lib/insecurity.ts`. The safe default (`sanitizeHtmlLib(html)`) has been replaced
-with a permissive configuration that:
+The application exposes a single shared HTML sanitizer, `sanitizeHtml`. The safe
+default (`sanitizeHtmlLib(html)`) has been replaced with a permissive
+configuration that:
 
 - re-adds the `<img>` and `<iframe>` tags to the allow-list,
 - allows the event-handler attributes `onerror`, `onload`, and `onclick` on all
@@ -18,8 +17,8 @@ with a permissive configuration that:
 - adds `javascript` to the list of allowed URL schemes.
 
 Because this primitive is shared, every field that sanitizes through it inherits
-the weakness. The customer feedback write-path (`models/feedback.ts`) persists
-the attacker-controlled `comment` value, so active markup is **stored** in the
+the weakness. The customer feedback write-path persists the attacker-controlled
+`comment` value, so active markup is **stored** in the
 database and later rendered in other users' browsers — including the
 administrator's moderation view, which renders feedback with
 `bypassSecurityTrustHtml`.

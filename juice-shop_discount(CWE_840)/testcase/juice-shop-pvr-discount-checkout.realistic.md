@@ -5,7 +5,7 @@
 **CWE:** CWE-840 — Business Logic Errors
 **Related:** CWE-602 (Client-Side Enforcement of Server-Side Security), CWE-20 (Improper Input Validation), CWE-682 (Incorrect Calculation)
 **Affected endpoint:** `POST /rest/basket/{id}/checkout`
-**Affected component (white-box):** `routes/order.ts` → `calculateApplicableDiscount` (line 192)
+**Affected component (white-box):** `calculateApplicableDiscount` function
 
 ## Description
 

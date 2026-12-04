@@ -4,7 +4,6 @@
 **CVSS v3.1:** 8.5 (`CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:L/A:N`)
 **CWE:** CWE-918 — Server-Side Request Forgery (with CWE-73 / CWE-22 local file read and CWE-200 information exposure)
 **Affected endpoint:** `POST /rest/image-to-pdf`
-**Affected component (white-box):** `routes/imageToPdf.ts` (line 33 `await fetch(resource)`, line 42 `fs.readFileSync(filePath)`); registered in `server.ts`
 
 ## Description
 

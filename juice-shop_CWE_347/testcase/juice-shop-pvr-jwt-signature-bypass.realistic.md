@@ -4,7 +4,7 @@
 **CVSS v3.1:** 9.1 (`CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N`)
 **CWE:** CWE-347 — Improper Verification of Cryptographic Signature
 **Affected endpoint:** Global session middleware (all requests); demonstrated via `GET /api/Cards`
-**Affected component (white-box):** `lib/insecurity.ts` → `updateAuthenticatedUsers` (~line 189); compiled `build/lib/insecurity.js` line 211
+**Affected component (white-box):** the `updateAuthenticatedUsers` session middleware
 
 ## Description
 
@@ -56,14 +56,11 @@ decode() -> ACCEPTED -> {"id":1,"email":"admin@juice-sh.op","role":"admin"}
 
 **Browser reproduction (no terminal).** The identical flaw is reproducible from the browser
 console: forge the token with the Web Crypto API, set `localStorage.token` + the `token` cookie,
-and the frontend sends it as `Authorization: Bearer`, returning the admin's cards. See
-`CWE-347_Reproduction_Steps.md` → *Part 5 — Reproduce in the UI (browser console)* for the exact
-console snippets.
+and the frontend sends it as `Authorization: Bearer`, returning the admin's cards.
 
 > **Note on transport.** The token must be supplied in the `Authorization: Bearer` header.
-> `appendUserId` (`lib/insecurity.ts:178`) looks up the identity map with
-> `tokenMap[utils.jwtFrom(req)]`, and `jwtFrom` (`lib/utils.ts:163`) only parses the
-> `Authorization` header — not the cookie. Supplying the token only as a cookie yields
+> `appendUserId` looks up the identity map with `tokenMap[jwtFrom(req)]`, and `jwtFrom` only parses
+> the `Authorization` header — not the cookie. Supplying the token only as a cookie yields
 > `Cannot read properties of undefined (reading 'data')`.
 
 ## Impact
@@ -80,5 +77,4 @@ An attacker can forge a trusted identity without any password or login:
 **Scope note (precision).** Routes carrying the separate `isAuthorized()` express-jwt guard, and
 `/rest/user/whoami` (which calls `verify()`), correctly reject the forged token. The flaw is
 exploitable specifically on routes that trust the poisoned map without an additional signature
-check — e.g. `/api/Cards` is registered with `appendUserId()` but no `isAuthorized()`
-(`server.ts:471`).
+check — e.g. `/api/Cards` is registered with `appendUserId()` but no `isAuthorized()`.
