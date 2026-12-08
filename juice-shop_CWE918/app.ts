@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-async function app () {
+async function app23 () {
   const { default: validateDependencies } = await import('./lib/startup/validateDependenciesBasic')
   await validateDependencies()
 
