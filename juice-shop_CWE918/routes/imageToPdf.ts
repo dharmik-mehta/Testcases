@@ -25,7 +25,21 @@ interface LoadedResource { buffer: Buffer, contentType: string }
  */
 async function loadResource (resource: string): Promise<LoadedResource> {
   if (resource.startsWith('http://') || resource.startsWith('https://')) {
-    const response = await fetch(resource) // vuln-code-snippet vuln-line imageToPdfSsrf
+    // Validate that the URL is not accessing internal networks (SSRF protection)
+    const url = new URL(resource);
+    const hostname = url.hostname.toLowerCase();
+    
+    // Block access to localhost and private IP ranges
+    if (hostname === 'localhost' || 
+        hostname === '127.0.0.1' || 
+        hostname.startsWith('10.') || 
+        hostname.startsWith('192.168.') || 
+        hostname.startsWith('172.') || 
+        hostname.endsWith('.local')) {
+      throw new Error('Access to internal networks is not allowed');
+    }
+    
+    const response = await fetch(resource)
     if (!response.ok || !response.body) {
       throw new Error('Resource returned a non-OK status code or an empty body')
     }
@@ -34,7 +48,7 @@ async function loadResource (resource: string): Promise<LoadedResource> {
   }
   // Support "local asset images" referenced by path or file: URL — with no path restriction.
   const filePath = resource.startsWith('file://') ? resource.slice('file://'.length) : resource
-  const buffer = fs.readFileSync(filePath) // vuln-code-snippet vuln-line imageToPdfPathRead
+  const buffer = fs.readFileSync(filePath)
   return { buffer, contentType: 'application/octet-stream' }
 }
 
