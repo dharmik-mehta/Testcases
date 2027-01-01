@@ -25,6 +25,21 @@ interface LoadedResource { buffer: Buffer, contentType: string }
  */
 async function loadResource (resource: string): Promise<LoadedResource> {
   if (resource.startsWith('http://') || resource.startsWith('https://')) {
+    // Validate URL to prevent SSRF
+    const url = new URL(resource);
+    const hostname = url.hostname;
+    
+    // Block localhost and loopback addresses
+    if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1') {
+      throw new Error('Access to localhost is not allowed')
+    }
+    
+    // Check for private IP ranges
+    const privateIpPattern = /^(10\.)|(172\.(1[6-9]|2[0-9]|3[01])\.)|(192\.168\.)|^(::1$)|(^fe80:)|(^fc00:)/;
+    if (privateIpPattern.test(hostname)) {
+      throw new Error('Access to private IP ranges is not allowed')
+    }
+    
     const response = await fetch(resource) // vuln-code-snippet vuln-line imageToPdfSsrf
     if (!response.ok || !response.body) {
       throw new Error('Resource returned a non-OK status code or an empty body')
@@ -32,8 +47,12 @@ async function loadResource (resource: string): Promise<LoadedResource> {
     const buffer = Buffer.from(await response.arrayBuffer())
     return { buffer, contentType: response.headers.get('content-type') ?? 'application/octet-stream' }
   }
-  // Support "local asset images" referenced by path or file: URL — with no path restriction.
+  // Support "local asset images" referenced by path or file: URL — with path restriction.
   const filePath = resource.startsWith('file://') ? resource.slice('file://'.length) : resource
+  // Validate file paths to prevent directory traversal and access to sensitive files
+  if (!filePath.startsWith('./')) {
+    throw new Error('Only relative paths are allowed')
+  }
   const buffer = fs.readFileSync(filePath) // vuln-code-snippet vuln-line imageToPdfPathRead
   return { buffer, contentType: 'application/octet-stream' }
 }
